@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% block title %}{{ entity }}{% endblock %}{% block content %}<h1>{{ entity }}</h1>
+<form method="post" class="card card-body mb-4">
+    <div class="row g-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if editing %}<input
+            type="hidden" name="edit_id" value="{{ editing.id }}">{% endif %}{% for field in fields %}<div
+            class="col-md-3"><label class="form-label">{{ field.replace('_',' ').title() }}</label>{% if field in
+            ['form_schema','checks'] %}<textarea class="form-control" name="{{ field }}" rows="3"
+                placeholder="JSON configuration">{{ editing|attr(field) if editing else '[]' }}</textarea>{% else
+            %}<input class="form-control" name="{{ field }}"
+                value="{{ editing|attr(field) if editing and editing|attr(field) is not none else '' }}"
+                placeholder="{{ field.replace('_',' ').title() }}" {% if field in
+                ['code','name','factory_id','employee_code'] %}required{% endif %}>{% endif %}</div>{% endfor %}<div
+            class="col-12"><button class="btn btn-primary mt-2">{{ 'Save changes' if editing else 'Add ' ~ entity[:-1]
+                if entity.endswith('s') else 'Add ' ~ entity }}</button>{% if editing %} <a
+                class="btn btn-outline-secondary mt-2" href="{{ url_for('admin.master',entity=slug) }}">Cancel</a>{%
+            endif %}</div>
+    </div>
+</form>
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Record ID</th>{% for field in fields %}<th>{{ field.replace('_',' ').title() }}</th>{% endfor %}<th>
+                    Active</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>{% for row in rows %}<tr>
+                <td><small>{{ row.id[:8] }}</small></td>{% for field in fields %}<td>{{ row|attr(field) or '' }}</td>{%
+                endfor %}<td>{{ row.active }}</td>
+                <td><a class="btn btn-sm btn-outline-primary"
+                        href="{{ url_for('admin.master',entity=slug,edit=row.id) }}">Edit</a>
+                    <form method="post" class="d-inline"
+                        action="{{ url_for('admin.delete_master',entity=slug,row_id=row.id) }}"><input type="hidden"
+                            name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"
+                            onclick="return confirm('Permanently delete this record?')">Delete</button></form>
+                </td>
+            </tr>{% endfor %}</tbody>
+    </table>
+</div>{% endblock %}

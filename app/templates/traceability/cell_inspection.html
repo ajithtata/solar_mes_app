@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block title %}Cell Inspection{% endblock %}
+{% block content %}
+<div class="cell-page">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{{ url_for('production.shopfloor') }}">Shopfloor Console</a></li>
+      <li class="breadcrumb-item"><a href="{{ url_for('traceability.search') }}">Traceability</a></li>
+      <li class="breadcrumb-item active">Cell Inspection</li>
+    </ol>
+  </nav>
+  <h1 class="h3 mb-3">Cell Inspection</h1>
+
+  <section class="card cell-card mb-3">
+    <div class="card-body">
+      <form method="get" action="{{ url_for('traceability.cell_inspection') }}" class="row g-3 align-items-end">
+        <div class="col-lg-4"><label class="form-label">Job Order Number</label><select name="job_id"
+            class="form-select" required>
+            <option value="">Select job order</option>{% for j in jobs %}<option value="{{ j.id }}" {% if job and
+              job.id==j.id %}selected{% endif %}>{{ j.number }}</option>{% endfor %}
+          </select></div>
+        <div class="col-lg-4"><label class="form-label">Serial Number Scan</label><input name="serial"
+            class="form-control" value="{{ serial_number }}" placeholder="Scan or enter serial number"></div>
+        <div class="col-lg-2"><label class="form-label">Lot</label><select name="lot_id" class="form-select">
+            <option value="">Select lot</option>{% for l in lots %}<option value="{{ l.id }}" {% if lot and lot.id==l.id
+              %}selected{% endif %}>{{ l.number }}</option>{% endfor %}
+          </select></div>
+        <div class="col-lg-2"><button class="btn btn-primary w-100">Load</button></div>
+      </form>{% if serial_number and not serial_entry %}<div class="alert alert-warning mt-3 mb-0">Serial number not
+        found. Confirm the value and select its job order and lot.</div>{% endif %}
+    </div>
+  </section>
+
+  {% if job and lot %}
+  <form method="post" action="{{ url_for('traceability.submit_cell_inspection') }}" id="cell-form"
+    class="card cell-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lot_id"
+      value="{{ lot.id }}"><input type="hidden" name="serial_number"
+      value="{{ serial_entry.serial_number if serial_entry else serial_number }}">
+    <div class="card-body">
+      <section class="cell-section mb-3">
+        <h2 class="h6">Inspection entry</h2>
+        <div class="row g-3">
+          <div class="col-md-3"><label class="form-label">Type</label><input name="cell_type" class="form-control"
+              value="{{ job.cell_batches[0].technology if job.cell_batches else '' }}"></div>
+          <div class="col-md-3"><label class="form-label">Tabber</label><input name="tabber" class="form-control"></div>
+          <div class="col-md-3"><label class="form-label">Cell ID</label><input id="cell-id-top" class="form-control"
+              placeholder="Scan cell ID"></div>
+          <div class="col-md-3"><label class="form-label">Pending Quantity</label><input class="form-control"
+              value="{{ pending_quantity }}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Serial Number</label><input class="form-control"
+              value="{{ serial_entry.serial_number if serial_entry else serial_number }}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Cell Quantity</label><input class="form-control"
+              value="{{ recorded_cell_quantity }}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Module Type</label><input class="form-control"
+              value="{{ module_specs.type }}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Module Watt/Unit</label><input class="form-control"
+              value="{{ module_specs.wattage }}" readonly></div>
+          <div class="col-md-4"><label class="form-label">Module Country Of Origin</label><input class="form-control"
+              value="{{ module_specs.country }}" readonly></div>
+          <div class="col-md-4"><label class="form-label">Module Bus Bar</label><input class="form-control"
+              value="{{ module_specs.bus_bar }}" readonly></div>
+          <div class="col-md-4"><label class="form-label">Module Description</label><input class="form-control"
+              value="{{ module_specs.description }}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Stage</label><input class="form-control"
+              value="{{ lot.current_step+1 if process else 'Route complete' }}{% if process %} / {{ job.route.steps|length }}{% endif %}"
+              readonly></div>
+          <div class="col-md-3"><label class="form-label">Production Line</label><input class="form-control"
+              value="{{ production_line.name if production_line else '' }}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Equipment</label><input class="form-control"
+              value="{{ last_operation.equipment.code if last_operation and last_operation.equipment else '' }}"
+              readonly></div>
+          <div class="col-md-3"><label class="form-label">Process</label><input class="form-control"
+              value="{{ process.name if process else 'Route complete' }}" readonly></div>
+        </div>
+      </section>
+
+      <section class="cell-section mb-3">
+        <h2 class="h6">Production quantities</h2>
+        <div class="row g-3">
+          <div class="col-md"><label class="form-label">Production Target</label><input class="form-control"
+              value="{{ job.planned_quantity }}" readonly></div>
+          <div class="col-md"><label class="form-label">Produced Quantity</label><input class="form-control"
+              value="{{ last_operation.input_qty if last_operation else 0 }}" readonly></div>
+          <div class="col-md"><label class="form-label">OK Quantity</label><input class="form-control"
+              value="{{ last_operation.good_qty if last_operation else 0 }}" readonly></div>
+        </div>
+      </section>
+
+      <section class="cell-section mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 mb-0">Lot List</h2><span class="small text-muted">{{ cell_records|length }} record{{ '' if
+            cell_records|length==1 else 's' }}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Serial Number</th>
+                <th>Cell ID</th>
+                <th>Type</th>
+                <th>Tabber</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>{% for row in cell_records %}<tr>
+                <td>{{ cell_serials.get(row.module_serial_id,'—') }}</td>
+                <td>{{ row.cell_id }}</td>
+                <td>{{ row.cell_type or '—' }}</td>
+                <td>{{ row.tabber or '—' }}</td>
+                <td><a class="btn btn-sm btn-outline-primary"
+                    href="{{ url_for('traceability.cell_inspection',job_id=job.id,lot_id=lot.id,serial=cell_serials.get(row.module_serial_id,'')) }}">Open</a>
+                </td>
+              </tr>{% else %}<tr>
+                <td colspan="5" class="text-center text-muted py-3">No Data Available</td>
+              </tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        <div class="text-end small text-muted mt-1">{{ cell_records|length and '1-' ~ cell_records|length or '0-0' }} of
+          {{ cell_records|length }}</div>
+      </section>
+
+      <section class="cell-section mb-3">
+        <h2 class="h6">Cell details</h2>
+        <div class="row g-3">
+          <div class="col-md-3"><label class="form-label">Cell Number</label><input id="cell-number" name="cell_number"
+              class="form-control" required></div>
+          <div class="col-md-3"><label class="form-label">Cell Quantity</label><input name="cell_quantity" type="number"
+              min="1" class="form-control" required></div>
+          <div class="col-md-3"><label class="form-label">Cell Efficiency</label><input name="cell_efficiency"
+              type="number" step="0.01" class="form-control"></div>
+          <div class="col-md-3"><label class="form-label">Cell Technology</label><input name="technology"
+              class="form-control" value="{{ job.cell_batches[0].technology if job.cell_batches else '' }}"></div>
+          <div class="col-md-3"><label class="form-label">Cell Country Of Origin</label><input name="country"
+              class="form-control" value="{{ job.cell_batches[0].country if job.cell_batches else '' }}"></div>
+          <div class="col-md-3"><label class="form-label">Cell Grade</label><input name="grade" class="form-control"
+              value="{{ job.cell_batches[0].grade if job.cell_batches else '' }}"></div>
+          <div class="col-md-6"><label class="form-label">Cell Material Description</label><input name="description"
+              class="form-control" value="{{ job.cell_batches[0].description if job.cell_batches else '' }}"></div>
+          <div class="col-md-3"><label class="form-label">Operator Layup 1</label><input name="operator_layup_1"
+              class="form-control"></div>
+          <div class="col-md-3"><label class="form-label">Operator Layup 2</label><input name="operator_layup_2"
+              class="form-control"></div>
+          <div class="col-md-3"><label class="form-label">Operator Stringing 1</label><input name="operator_stringing_1"
+              class="form-control"></div>
+          <div class="col-md-3"><label class="form-label">Operator Stringing 2</label><input name="operator_stringing_2"
+              class="form-control"></div>
+        </div>
+      </section>
+      <div class="d-flex justify-content-end gap-2"><button type="reset" class="btn btn-outline-secondary"
+          id="clear-cell-form">Clear</button><button class="btn btn-primary">Submit</button></div>
+    </div>
+  </form>
+  {% endif %}
+</div>
+<style>
+  .cell-page {
+    max-width: 1550px;
+    margin: 0 auto
+  }
+
+  .cell-card {
+    border: 1px solid #e1e7ee;
+    border-radius: .75rem;
+    box-shadow: 0 2px 10px rgba(25, 42, 70, .04);
+    overflow: hidden
+  }
+
+  .cell-section {
+    background: linear-gradient(135deg, #fff, #f8fbfd);
+    border: 1px solid #e2eaf0;
+    border-radius: .65rem;
+    padding: 1rem
+  }
+
+  .cell-section h2 {
+    color: #174d70
+  }
+
+  .cell-section .form-label {
+    font-size: .82rem;
+    font-weight: 600;
+    color: #536b7d
+  }
+
+  .cell-section th {
+    font-size: .75rem;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #64748b
+  }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => { const top = document.getElementById('cell-id-top'); const number = document.getElementById('cell-number'); if (top && number) { top.addEventListener('input', () => number.value = top.value); number.addEventListener('input', () => top.value = number.value) } document.getElementById('clear-cell-form')?.addEventListener('click', () => { if (top) top.value = ''; if (number) number.value = ''; setTimeout(() => { if (top) top.value = ''; if (number) number.value = '' }, 0) }) });
+</script>
+{% endblock %}

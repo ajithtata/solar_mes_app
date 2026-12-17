@@ -1,0 +1,50 @@
+{% extends 'base.html' %}{% block title %}Serial genealogy{% endblock %}{% block content %}<h1>Genealogy · {{
+    serial.serial_number }}</h1>
+<p>Job {{ serial.job_order.number }} · Lot {{ serial.lot.number }} · Status {{ serial.status }}</p>
+<h2 class="h5">Material batches</h2>
+<table class="table">
+    <tr>
+        <th>Batch</th>
+        <th>Item</th>
+        <th>Quantity</th>
+    </tr>{% for c in materials %}<tr>
+        <td>{{ c.batch.batch_number }}</td>
+        <td>{{ c.batch.item_id[:8] }}</td>
+        <td>{{ c.quantity }}</td>
+    </tr>{% endfor %}
+</table>
+<h2 class="h5">Cell IDs</h2>
+<ul>{% for c in cells %}<li>{{ c.cell_id }} {% if c.batch_id %}· batch {{ c.batch_id[:8] }}{% endif %}</li>{% endfor %}
+</ul>
+<h2 class="h5">Manufacturing operations</h2>
+<table class="table">
+    <tr>
+        <th>Date UTC</th>
+        <th>Process</th>
+        <th>Equipment</th>
+        <th>Operator</th>
+        <th>Input / good / rejected / rework</th>
+        <th>Parameters</th>
+    </tr>{% for o in operations %}<tr>
+        <td>{{ o.created_at }}</td>
+        <td>{{ o.process.name }}</td>
+        <td>{{ o.equipment.code if o.equipment else '' }}</td>
+        <td>{{ o.operator_id[:8] if o.operator_id else '' }}</td>
+        <td>{{ o.input_qty }} / {{ o.good_qty }} / {{ o.rejected_qty }} / {{ o.rework_qty }}</td>
+        <td>{{ o.parameters }}</td>
+    </tr>{% endfor %}
+</table>
+<h2 class="h5">Inspections</h2>
+<table class="table">
+    <tr>
+        <th>Date UTC</th>
+        <th>Result</th>
+        <th>Details</th>
+        <th>Remarks</th>
+    </tr>{% for i in inspections %}<tr>
+        <td>{{ i.created_at }}</td>
+        <td>{{ i.result }}</td>
+        <td>{{ i.details }}</td>
+        <td>{{ i.remarks or '' }}</td>
+    </tr>{% endfor %}
+</table>{% endblock %}

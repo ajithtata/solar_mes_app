@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block title %}Administration{% endblock %}{% block content %}<h1>Administration</h1>
+<p>Manage users and roles, and configure company, factory and organization records.</p>
+<div class="row g-3">{% for title,path in [('Users','admin.users'),('Roles and permissions','admin.roles')] %}<div
+        class="col-md-4"><a class="card card-body nav-card" href="{{ url_for(path) }}">{{ title }} →</a></div>{% endfor
+    %}</div>
+<h2 class="h5 mt-4">Master data</h2>
+<div class="row g-2">{% for slug,label in
+    [('companies','Companies'),('factories','Factories'),('departments','Departments'),('employees','Employees'),('categories','Item
+    categories'),('items','Items'),('processes','Processes'),('lines','Production
+    lines'),('shifts','Shifts'),('equipment','Equipment'),('defects','Defects'),('inspection-templates','Inspection
+    templates')] %}<div class="col-md-3"><a class="btn btn-outline-secondary w-100"
+            href="{{ url_for('admin.master',entity=slug) }}">{{ label }}</a></div>{% endfor %}</div>{% endblock %}

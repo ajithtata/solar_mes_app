@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block title %}Sign in · Tata Power Solar MES{% endblock %}{% block content %}<div
+    class="login-card">
+    <h1>Tata Power Solar MES</h1>
+    <p class="text-secondary">Manufacturing execution system</p>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label
+            class="form-label">Username</label><input class="form-control mb-3" name="username" required
+            autofocus><label class="form-label">Password</label><input class="form-control mb-3" type="password"
+            name="password" required><button class="btn btn-primary w-100">Sign in</button></form><small
+        class="text-secondary d-block mt-3">Administrator credentials are created with the interactive command line
+        setup.</small>
+</div>{% endblock %}

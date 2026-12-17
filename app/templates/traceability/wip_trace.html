@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}WIP Trace{% endblock %}
+{% block content %}
+<div class="wip-page">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb small"><li class="breadcrumb-item"><a href="{{ url_for('production.shopfloor') }}">Shopfloor Console</a></li><li class="breadcrumb-item"><a href="{{ url_for('traceability.search') }}">Traceability</a></li><li class="breadcrumb-item active">WIP Trace</li></ol></nav>
+  <div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 mb-0">WIP Trace</h1><span class="badge rounded-pill text-bg-light border">Work in progress</span></div>
+
+  <section class="card wip-card mb-3"><div class="card-body"><form method="get" action="{{ url_for('traceability.wip_trace') }}" class="row g-2 align-items-end">
+    <div class="col-lg-5"><label class="form-label">Serial Number Scan</label><input name="serial" class="form-control" value="{{ serial_number }}" placeholder="Scan or enter serial number" autofocus></div>
+    <div class="col-lg-5"><label class="form-label">Serial Number / Lot</label><select name="lot_id" class="form-select"><option value="">Select lot</option>{% for l in lots %}<option value="{{ l.id }}" {% if lot and lot.id==l.id %}selected{% endif %}>{{ l.number }} — {{ l.job_order.number }}</option>{% endfor %}</select></div>
+    <div class="col-lg-2"><button class="btn btn-primary w-100">Load WIP</button></div>
+  </form>{% if serial_number and not serial_entry %}<div class="alert alert-warning mt-3 mb-0">Serial number not found. Select the associated lot or check the scanned value.</div>{% endif %}</div></section>
+
+  <form method="post" action="{{ url_for('traceability.submit_wip_trace') }}" id="wip-form" class="card wip-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lot_id" value="{{ lot.id if lot else '' }}">
+    <div class="card-body">
+      <section class="wip-section mb-3"><h2 class="h6">WIP identity and routing</h2><div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Serial Number</label><input name="serial_number" class="form-control" value="{{ serial_entry.serial_number if serial_entry else serial_number }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Job Order</label><input class="form-control" value="{{ lot.job_order.number if lot else '' }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Item</label><input class="form-control" value="{{ lot.item or fg_item.code if lot and fg_item else '' }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Line</label><input class="form-control" value="{{ line_name }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Machine No.</label><input class="form-control" value="{{ equipment.code if equipment else '' }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Previous Route</label><input class="form-control" value="{{ previous_route }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Next Route</label><input class="form-control" value="{{ next_route }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Stage</label><input class="form-control" value="{{ lot.current_step+1 if lot and process else 'Route complete' }}{% if lot and process %} / {{ lot.job_order.route.steps|length }}{% endif %}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Production Line</label><input name="production_line" class="form-control" value="{{ line_name }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Equipment</label><input name="equipment" class="form-control" value="{{ equipment.code ~ ' — ' ~ equipment.name if equipment else '' }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Process</label><input name="process" class="form-control" value="{{ process.name if process else 'Route complete' }}" readonly></div>
+      </div></section>
+
+      <section class="wip-section mb-3"><h2 class="h6">Production quantity</h2><div class="row g-3">
+        <div class="col-md"><label class="form-label">Production Target</label><input name="production_target" class="form-control" value="{{ lot.job_order.planned_quantity if lot else 0 }}" readonly></div>
+        <div class="col-md"><label class="form-label">Produced Quantity</label><input name="produced_quantity" class="form-control" value="{{ produced_quantity }}" readonly></div>
+        <div class="col-md"><label class="form-label">WIP</label><input name="wip" class="form-control" value="{{ lot.quantity if lot else 0 }}" readonly></div>
+        <div class="col-md"><label class="form-label">OK Quantity</label><input name="ok_quantity" class="form-control" value="{{ ok_quantity }}" readonly></div>
+        <div class="col-md"><label class="form-label">Rework Moved Quantity</label><input name="rework_moved_quantity" class="form-control" value="{{ rework_quantity }}" readonly></div>
+      </div></section>
+
+      <section class="wip-section mb-3"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="h6 mb-0">Defects</h2><label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="show_all_defects"><span class="form-check-label">Show All Defects</span></label></div>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-2"><thead><tr><th>Defect</th><th>Grade</th><th>Location</th><th>Line</th><th>Remarks</th><th>Action</th></tr></thead><tbody id="wip-defect-rows">
+          <tr class="wip-defect-row"><td><select name="defect_id[]" class="form-select form-select-sm"><option value="">Select defect</option>{% for d in defects %}<option value="{{ d.id }}">{{ d.code }} — {{ d.description }}</option>{% endfor %}</select></td><td><input name="defect_grade[]" class="form-control form-control-sm"></td><td><input name="defect_location[]" class="form-control form-control-sm"></td><td><input name="defect_line[]" class="form-control form-control-sm" value="{{ line_name }}"></td><td><input name="defect_remarks[]" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-sm btn-outline-danger remove-wip-defect">Remove</button></td></tr>
+        </tbody></table></div><div class="d-flex gap-2"><button type="button" id="clear-wip-defects" class="btn btn-sm btn-outline-secondary">Clear Values</button><button type="button" id="add-wip-defect" class="btn btn-sm btn-outline-primary">Add Defects</button></div>
+        <h3 class="h6 mt-4">Defect List</h3><div class="table-responsive"><table class="table table-sm table-bordered mb-0"><thead class="table-light"><tr><th>Defect</th><th>Grade</th><th>Location</th><th>Line</th><th>Remarks</th><th>Action</th></tr></thead><tbody>{% for n in lot_defects %}<tr><td>{{ defect_names.get(n.defect_id,'') }}</td><td>{{ n.grade or '—' }}</td><td>{{ n.location or '—' }}</td><td>{{ n.line or '—' }}</td><td>{{ n.remarks or n.reason or '—' }}</td><td>{{ n.disposition }}</td></tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-3">No Data Available</td></tr>{% endfor %}</tbody></table></div><div class="text-end small text-muted mt-1">{{ lot_defects|length and '1-' ~ lot_defects|length or '0-0' }} of {{ lot_defects|length }}</div>
+      </section>
+
+      <section class="wip-section mb-3"><div class="row g-3 align-items-end">
+        <div class="col-md-2"><label class="form-label">Result</label><div class="form-control bg-light fw-semibold text-success">PASSED</div></div>
+        <div class="col-md-3"><label class="form-label">NC Number</label><input name="nc_number" class="form-control" value="{{ lot_defects[0].nc_number if lot_defects else '' }}" readonly></div>
+        <div class="col-md-3"><label class="form-label">Re-Inspection</label><select name="reinspection" class="form-select"><option value="">No</option><option value="on">Yes</option></select></div>
+        <div class="col-md-12"><label class="form-label">Remarks</label><textarea name="remarks" class="form-control" rows="2"></textarea></div>
+      </div></section>
+      <div class="d-flex justify-content-end"><button class="btn btn-primary" {% if not lot %}disabled{% endif %}>Submit</button></div>
+    </div>
+  </form>
+</div>
+<style>.wip-page{max-width:1500px;margin:0 auto}.wip-card{border:1px solid #e1e7ee;border-radius:.75rem;box-shadow:0 2px 10px rgba(25,42,70,.04);overflow:hidden}.wip-section{background:linear-gradient(135deg,#fff,#f8fbfd);border:1px solid #e2eaf0;border-radius:.65rem;padding:1rem}.wip-section h2{color:#174d70}.wip-section .form-label{font-size:.82rem;font-weight:600;color:#536b7d}.wip-section th{font-size:.75rem;text-transform:uppercase;white-space:nowrap;color:#64748b}</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{const rows=document.getElementById('wip-defect-rows');document.getElementById('add-wip-defect').addEventListener('click',()=>{const row=rows.querySelector('.wip-defect-row').cloneNode(true);row.querySelectorAll('input').forEach(input=>input.value='');row.querySelector('select').selectedIndex=0;rows.appendChild(row)});document.getElementById('clear-wip-defects').addEventListener('click',()=>{rows.querySelectorAll('.wip-defect-row:not(:first-child)').forEach(row=>row.remove());const row=rows.querySelector('.wip-defect-row');row.querySelectorAll('input').forEach(input=>input.value='');row.querySelector('select').selectedIndex=0});rows.addEventListener('click',event=>{if(event.target.classList.contains('remove-wip-defect')){if(rows.querySelectorAll('.wip-defect-row').length>1)event.target.closest('.wip-defect-row').remove();else document.getElementById('clear-wip-defects').click()}})});
+</script>
+{% endblock %}

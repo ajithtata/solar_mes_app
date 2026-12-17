@@ -1,0 +1,1 @@
+document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',()=>{const btn=form.querySelector('button[type="submit"]:not([data-no-lock]),button:not([type]),button[type="submit"]');if(btn&&form.checkValidity()){btn.disabled=true;setTimeout(()=>btn.disabled=false,5000)}}));

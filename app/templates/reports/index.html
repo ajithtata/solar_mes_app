@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block title %}Reports{% endblock %}{% block content %}<div
+    class="d-flex justify-content-between">
+    <h1>Production report</h1><a class="btn btn-outline-primary" href="{{ url_for('reports.csv_export') }}">Download
+        CSV</a>
+</div>
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Recorded UTC</th>
+                <th>Lot</th>
+                <th>Process</th>
+                <th>Input</th>
+                <th>Good</th>
+                <th>Rejected</th>
+                <th>Rework</th>
+            </tr>
+        </thead>
+        <tbody>{% for o in operations %}<tr>
+                <td>{{ o.created_at }}</td>
+                <td>{{ o.lot.number }}</td>
+                <td>{{ o.process.name }}</td>
+                <td>{{ o.input_qty }}</td>
+                <td>{{ o.good_qty }}</td>
+                <td>{{ o.rejected_qty }}</td>
+                <td>{{ o.rework_qty }}</td>
+            </tr>{% endfor %}</tbody>
+    </table>
+</div>{% endblock %}

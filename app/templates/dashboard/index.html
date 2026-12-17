@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% block title %}Dashboard · Tata Power Solar MES{% endblock %}{% block content %}<div
+    class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1>Production overview</h1>
+        <p class="text-secondary">Metrics calculated from recorded transactions.</p>
+    </div><span class="badge text-bg-info">{{ current_user.username }}</span>
+</div>
+<div class="row g-3">
+    <div class="col-md-3">
+        <div class="metric"><span>Good units today</span><strong>{{ produced }}</strong></div>
+    </div>
+    <div class="col-md-3">
+        <div class="metric"><span>Rejected today</span><strong>{{ rejected }}</strong></div>
+    </div>
+    <div class="col-md-3">
+        <div class="metric"><span>Open job orders</span><strong>{{ open_jobs }}</strong></div>
+    </div>
+    <div class="col-md-3">
+        <div class="metric"><span>WIP quantity</span><strong>{{ wip }}</strong></div>
+    </div>
+</div>
+<section class="card mt-4 card-body">
+    <h2 class="h5">Workflow</h2>
+    <p>Configure factories, processes and an approved manufacturing route, create a job and lot, then record operations
+        in the Shop Floor Console. Quality holds and rework remain visible in the lot history.</p>
+</section>{% endblock %}

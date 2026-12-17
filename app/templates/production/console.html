@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Shop floor console{% endblock %}
+{% block content %}
+<h1>Shop Floor Console</h1>
+<p class="text-secondary">Select a lot to see its configured route step. Demonstration data does not define approved
+  process limits.</p>
+{% for lot in lots %}
+{% set steps=lot.job_order.route.steps %}
+<section class="card card-body mb-3">
+  <div class="d-flex justify-content-between">
+    <div>
+      <h2 class="h5">{{ lot.number }} <small class="text-secondary">· {{ lot.job_order.number }}</small></h2>
+      <div>{{ lot.job_order.product_id[:8] }} · Qty {{ lot.quantity }} · <span class="badge text-bg-primary">{{
+          lot.status }}</span></div>
+    </div>
+    <div class="text-end">{% if lot.current_step < steps|length %}<strong>{{ steps[lot.current_step].process.name
+        }}</strong>
+        <div>Step {{ lot.current_step+1 }} of {{ steps|length }}</div>{% endif %}</div>
+  </div>
+  {% if lot.current_step < steps|length %} {% set process=steps[lot.current_step].process %}<hr>
+    {% if process.id in completed_processes[lot.id] and lot.status in ['Hold','Rework','Rejected'] %}
+    <div class="alert alert-warning mb-0">This lot needs {{ lot.status|lower }} disposition before it can continue.
+      Record a passing inspection in <a href="{{ url_for('quality.index') }}">QC Inspection</a>; the lot will then be
+      available to move to its next process.</div>
+    {% elif process.id in completed_processes[lot.id] %}
+    <form method="post" action="{{ url_for('production.move',lot_id=lot.id) }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="destination_step"
+        value="{{ lot.current_step+1 }}"><input type="hidden" name="quantity" value="{{ lot.quantity }}">
+      <div class="col">
+        <p class="mb-0">This process is complete. Move the lot to the next configured route step.</p>
+      </div>
+      <div class="col"><label>Movement reason</label><input name="reason" class="form-control" required
+          placeholder="Reason for moving lot"></div>
+      <div class="col-auto"><button class="btn btn-success">Move to next process</button></div>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('production.complete',lot_id=lot.id) }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="input_qty"
+        value="{{ lot.quantity }}">
+      <div class="col"><label>Good quantity</label><input name="good_qty" type="number" min="0" max="{{ lot.quantity }}"
+          value="{{ lot.quantity }}" class="form-control" required></div>
+      <div class="col"><label>Rejected</label><input name="rejected_qty" type="number" min="0" value="0"
+          class="form-control" required></div>
+      <div class="col"><label>Rework</label><input name="rework_qty" type="number" min="0" value="0"
+          class="form-control" required></div>
+      <div class="col"><label>Equipment</label><select name="equipment_id" class="form-select">
+          <option value="">Not recorded</option>{% for e in equipment if e.factory_id==lot.factory_id %}<option
+            value="{{ e.id }}">{{ e.code }} — {{ e.name }}</option>{% endfor %}
+        </select></div>
+      {% set fields=process.form_schema|from_json %}{% for field in fields %}<div class="col"><label>{{ field.label or
+          field.name }}</label><input class="form-control" name="param_{{ field.name }}"
+          type="{{ field.type or 'text' }}" {% if field.required %}required{% endif %}></div>{% endfor %}
+      <div class="col"><label>Remarks</label><input name="remarks" class="form-control"></div>
+      <div class="col-auto"><button class="btn btn-primary">Complete operation</button></div>
+    </form>
+    {% endif %}
+    {% endif %}
+</section>
+{% else %}<div class="alert alert-info">No active lots are assigned.</div>{% endfor %}
+{% endblock %}

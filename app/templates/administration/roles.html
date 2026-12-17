@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% block title %}Roles{% endblock %}{% block content %}<h1>Roles and permissions</h1>
+<form method="post" class="card card-body mb-4"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if
+    editing %}<input type="hidden" name="edit_id" value="{{ editing.id }}">{% endif %}<div class="row">
+        <div class="col-md-3"><input class="form-control" name="name" placeholder="Role name"
+                value="{{ editing.name if editing else '' }}" required></div>
+        <div class="col-md-3"><input class="form-control" name="description" placeholder="Description"
+                value="{{ editing.description if editing else '' }}"></div>
+        <div class="col-md-5 permission-list">{% for p in permissions %}<label class="me-3"><input type="checkbox"
+                    name="permissions" value="{{ p.id }}" {% if editing and p in editing.permissions %}checked{% endif
+                    %}> {{ p.code }}</label>{% endfor %}</div>
+        <div class="col"><button class="btn btn-primary">{{ 'Save role' if editing else 'Add role' }}</button>{% if
+            editing %}<a class="btn btn-outline-secondary" href="{{ url_for('admin.roles') }}">Cancel</a>{% endif %}
+        </div>
+    </div>
+</form>
+<table class="table">
+    <tr>
+        <th>Role</th>
+        <th>Description</th>
+        <th>Permissions</th>
+        <th>Actions</th>
+    </tr>{% for r in roles %}<tr>
+        <td>{{ r.name }}</td>
+        <td>{{ r.description }}</td>
+        <td>{{ r.permissions|map(attribute='code')|join(', ') }}</td>
+        <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.roles',edit=r.id) }}">Edit</a>
+            <form method="post" class="d-inline" action="{{ url_for('admin.delete_role',role_id=r.id) }}"><input
+                    type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button
+                    class="btn btn-sm btn-outline-danger"
+                    onclick="return confirm('Permanently delete this role?')">Delete</button></form>
+        </td>
+    </tr>{% endfor %}
+</table>{% endblock %}

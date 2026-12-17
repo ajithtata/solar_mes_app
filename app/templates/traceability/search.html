@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+{% block title %}Traceability{% endblock %}
+{% block content %}
+<h1>Product traceability</h1>
+<p>Search finished serial, lot, job order or material batch reference.</p>
+<form class="input-group mb-4"><input class="form-control" name="q" value="{{ q }}"
+    placeholder="Serial / lot / job / batch" required><button class="btn btn-primary">Search</button></form>
+
+{% if current_user.has_permission('traceability.manage') or current_user.has_permission('*') %}
+<details class="card card-body mb-4">
+  <summary>Record material and cell genealogy</summary>
+  <div class="row g-3 mt-1">
+    <div class="col-lg-4">
+      <form method="post" action="{{ url_for('traceability.create_batch') }}"><input type="hidden" name="csrf_token"
+          value="{{ csrf_token() }}">
+        <h2 class="h6">Create material batch</h2><select class="form-select mb-2" name="factory_id" required>
+          <option value="">Factory</option>{% for f in factories %}<option value="{{ f.id }}">{{ f.code }}</option>{%
+          endfor %}
+        </select><select class="form-select mb-2" name="item_id" required>
+          <option value="">Item</option>{% for i in items %}<option value="{{ i.id }}">{{ i.code }}</option>{% endfor %}
+        </select><input class="form-control mb-2" name="batch_number" placeholder="Supplier batch" required><input
+          class="form-control mb-2" name="supplier" placeholder="Supplier"><button
+          class="btn btn-outline-primary">Create batch</button>
+      </form>
+    </div>
+    <div class="col-lg-4">
+      <form method="post" action="{{ url_for('traceability.consume_material') }}"><input type="hidden" name="csrf_token"
+          value="{{ csrf_token() }}">
+        <h2 class="h6">Record material consumption</h2><select class="form-select mb-2" name="lot_id" required>
+          <option value="">Lot</option>{% for l in all_lots %}<option value="{{ l.id }}">{{ l.number }}</option>{%
+          endfor %}
+        </select><select class="form-select mb-2" name="batch_id" required>
+          <option value="">Batch</option>{% for b in all_batches %}<option value="{{ b.id }}">{{ b.batch_number }}
+          </option>{% endfor %}
+        </select><input class="form-control mb-2" type="number" min="0.001" step="any" name="quantity"
+          placeholder="Quantity" required><button class="btn btn-outline-primary">Record consumption</button>
+      </form>
+    </div>
+    <div class="col-lg-4">
+      <form method="post" action="{{ url_for('traceability.record_cell') }}"><input type="hidden" name="csrf_token"
+          value="{{ csrf_token() }}">
+        <h2 class="h6">Record cell identity</h2><select class="form-select mb-2" name="lot_id" required>
+          <option value="">Lot</option>{% for l in all_lots %}<option value="{{ l.id }}">{{ l.number }}</option>{%
+          endfor %}
+        </select><select class="form-select mb-2" name="batch_id">
+          <option value="">Cell material batch (optional)</option>{% for b in all_batches %}<option value="{{ b.id }}">
+            {{ b.batch_number }}</option>{% endfor %}
+        </select><input class="form-control mb-2" name="cell_id" placeholder="Cell serial / ID" required><button
+          class="btn btn-outline-primary">Record cell</button>
+      </form>
+    </div>
+  </div>
+</details>
+
+<h2 class="h5">Material batches</h2>
+<div class="table-responsive">
+  <table class="table">
+    <tr>
+      <th>Batch</th>
+      <th>Item</th>
+      <th>Supplier</th>
+      <th>Actions</th>
+    </tr>
+    {% for b in all_batches %}<tr>
+      <td colspan="3">
+        <form method="post" action="{{ url_for('traceability.edit_batch',row_id=b.id) }}" class="d-flex gap-2"><input
+            type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control form-control-sm"
+            name="batch_number" value="{{ b.batch_number }}" required><select class="form-select form-select-sm"
+            name="item_id" required>{% for i in items %}<option value="{{ i.id }}" {% if i.id==b.item_id %}selected{%
+              endif %}>{{ i.code }} — {{ i.name }}</option>{% endfor %}</select><input
+            class="form-control form-control-sm" name="supplier" value="{{ b.supplier or '' }}"
+            placeholder="Supplier"><button class="btn btn-sm btn-outline-primary">Save</button></form>
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('traceability.delete_batch',row_id=b.id) }}"><input type="hidden"
+            name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"
+            onclick="return confirm('Delete batch?')">Delete</button></form>
+      </td>
+    </tr>{% endfor %}
+  </table>
+</div>
+
+<h2 class="h5">Cell identities</h2>
+<div class="table-responsive">
+  <table class="table">
+    <tr>
+      <th>Cell</th>
+      <th>Lot</th>
+      <th>Material batch</th>
+      <th>Actions</th>
+    </tr>
+    {% for c in cells %}<tr>
+      <td colspan="3">
+        <form method="post" action="{{ url_for('traceability.edit_cell',row_id=c.id) }}" class="d-flex gap-2"><input
+            type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control form-control-sm"
+            name="cell_id" value="{{ c.cell_id }}" required><select class="form-select form-select-sm" name="lot_id"
+            required>{% for l in all_lots %}<option value="{{ l.id }}" {% if l.id==c.lot_id %}selected{% endif %}>{{
+              l.number }}</option>{% endfor %}</select><select class="form-select form-select-sm" name="batch_id">
+            <option value="">No batch</option>{% for b in all_batches %}<option value="{{ b.id }}" {% if
+              b.id==c.batch_id %}selected{% endif %}>{{ b.batch_number }}</option>{% endfor %}
+          </select><button class="btn btn-sm btn-outline-primary">Save</button></form>
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('traceability.delete_cell',row_id=c.id) }}"><input type="hidden"
+            name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </td>
+    </tr>{% endfor %}
+  </table>
+</div>
+
+<h2 class="h5">Material consumption</h2>
+<div class="table-responsive">
+  <table class="table">
+    <tr>
+      <th>Batch</th>
+      <th>Lot</th>
+      <th>Quantity</th>
+      <th>Actions</th>
+    </tr>
+    {% for c in consumptions %}<tr>
+      <td colspan="3">
+        <form method="post" action="{{ url_for('traceability.edit_consumption',row_id=c.id) }}" class="d-flex gap-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="form-select form-select-sm"
+            name="batch_id" required>{% for b in all_batches %}<option value="{{ b.id }}" {% if b.id==c.batch_id
+              %}selected{% endif %}>{{ b.batch_number }}</option>{% endfor %}</select><select
+            class="form-select form-select-sm" name="lot_id" required>{% for l in all_lots %}<option value="{{ l.id }}"
+              {% if l.id==c.lot_id %}selected{% endif %}>{{ l.number }}</option>{% endfor %}</select><input
+            class="form-control form-control-sm" type="number" min="0.001" step="any" name="quantity"
+            value="{{ c.quantity }}" required><button class="btn btn-sm btn-outline-primary">Save</button></form>
+      </td>
+      <td>
+        <form method="post" action="{{ url_for('traceability.delete_consumption',row_id=c.id) }}"><input type="hidden"
+            name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </td>
+    </tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if q %}
+<h2 class="h5">Finished modules</h2>
+<table class="table">
+  <tr>
+    <th>Serial</th>
+    <th>Lot</th>
+    <th>Job</th>
+    <th>Status</th>
+    <th></th>
+  </tr>{% for s in serials %}<tr>
+    <td>{{ s.serial_number }}</td>
+    <td>{{ s.lot.number }}</td>
+    <td>{{ s.job_order.number }}</td>
+    <td>{{ s.status }}</td>
+    <td><a href="{{ url_for('traceability.serial_detail',serial_id=s.id) }}">Genealogy</a></td>
+  </tr>{% endfor %}
+</table>
+<h2 class="h5">Lots</h2>
+<table class="table">
+  <tr>
+    <th>Lot</th>
+    <th>Job</th>
+    <th>Quantity</th>
+    <th>Status</th>
+  </tr>{% for l in lots %}<tr>
+    <td>{{ l.number }}</td>
+    <td>{{ l.job_order.number }}</td>
+    <td>{{ l.quantity }}</td>
+    <td>{{ l.status }}</td>
+  </tr>{% endfor %}
+</table>
+<h2 class="h5">Material batches</h2>
+<table class="table">
+  <tr>
+    <th>Batch</th>
+    <th>Item</th>
+    <th>Supplier</th>
+    <th>Consumed by</th>
+  </tr>{% for b in batches %}<tr>
+    <td>{{ b.batch_number }}</td>
+    <td>{{ b.item_id[:8] }}</td>
+    <td>{{ b.supplier or '' }}</td>
+    <td>{% for c in b.consumptions %}{{ c.lot.number }} {% endfor %}</td>
+  </tr>{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

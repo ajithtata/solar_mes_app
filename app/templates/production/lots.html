@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block title %}Lot list{% endblock %}
+{% block content %}
+<div class="lots-page">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 mb-1">Lot list</h1>
+      <p class="text-muted mb-0">Create, view, and edit production lots.</p>
+    </div>
+    <span class="badge rounded-pill text-bg-light border">{{ lots|length }} lot{{ '' if lots|length == 1 else 's'
+      }}</span>
+  </div>
+
+  <ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'create' else '' }}"
+        href="{{ url_for('production.lots',tab='create') }}">Create</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'view' else '' }}"
+        href="{{ url_for('production.lots',tab='view') }}">View</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'edit' else '' }}"
+        href="{{ url_for('production.lots',tab='edit') }}">Edit</a></li>
+  </ul>
+
+  {% if tab == 'create' %}
+  <form method="post" action="{{ url_for('production.create_lot_from_list') }}" class="card lot-form mb-3">
+    <div class="card-header bg-white"><strong>Create lot</strong></div>
+    <div class="card-body"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Job Order number</label><select name="job_order_id"
+            class="form-select" required>
+            <option value="">Select job order</option>{% for j in jobs %}<option value="{{ j.id }}">{{ j.number }}
+            </option>{% endfor %}
+          </select></div>
+        <div class="col-md-4"><label class="form-label">Lot number</label><input class="form-control"
+            value="Assigned automatically on save" readonly></div>
+        <div class="col-md-4"><label class="form-label">Item</label><input name="item" class="form-control"
+            placeholder="Defaults to job order item"></div>
+        <div class="col-md-3"><label class="form-label">Current lot quantity</label><input name="quantity" type="number"
+            min="1" class="form-control" required></div>
+        <div class="col-md-3"><label class="form-label">Planned completion</label><input name="planned_completion"
+            type="date" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label">Status</label><input name="status" maxlength="30"
+            class="form-control" value="Released" required></div>
+        <div class="col-12"><button class="btn btn-primary">Create lot</button></div>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if tab == 'edit' and editing_lot %}
+  <form method="post" action="{{ url_for('production.edit_lot',lot_id=editing_lot.id) }}" class="card lot-form mb-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center"><strong>Edit lot {{
+        editing_lot.number }}</strong><a class="btn btn-sm btn-outline-secondary"
+        href="{{ url_for('production.lots',tab='edit') }}">Cancel</a></div>
+    <div class="card-body"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Job Order number</label><input class="form-control"
+            value="{{ editing_lot.job_order.number }}" readonly></div>
+        <div class="col-md-4"><label class="form-label">Lot number</label><input name="number" class="form-control"
+            value="{{ editing_lot.number }}" required></div>
+        <div class="col-md-4"><label class="form-label">Item</label><input name="item" class="form-control"
+            value="{{ editing_lot.item or editing_lot.job_order.item or '' }}"></div>
+        <div class="col-md-3"><label class="form-label">Current process</label><input class="form-control"
+            value="{% if editing_lot.current_step < editing_lot.job_order.route.steps|length %}{{ editing_lot.job_order.route.steps[editing_lot.current_step].process.name }}{% else %}Route complete{% endif %}"
+            readonly></div>
+        <div class="col-md-3"><label class="form-label">Next process</label><input class="form-control"
+            value="{% if editing_lot.current_step + 1 < editing_lot.job_order.route.steps|length %}{{ editing_lot.job_order.route.steps[editing_lot.current_step + 1].process.name }}{% else %}None{% endif %}"
+            readonly></div>
+        <div class="col-md-2"><label class="form-label">Current lot quantity</label><input name="quantity" type="number"
+            min="1" class="form-control" value="{{ editing_lot.quantity }}" required></div>
+        <div class="col-md-2"><label class="form-label">Planned completion</label><input name="planned_completion"
+            type="date" class="form-control"
+            value="{{ editing_lot.planned_completion.strftime('%Y-%m-%d') if editing_lot.planned_completion else '' }}">
+        </div>
+        <div class="col-md-2"><label class="form-label">Status</label><input name="status" maxlength="30"
+            class="form-control" value="{{ editing_lot.status }}" required></div>
+        <div class="col-12"><button class="btn btn-primary">Save changes</button></div>
+      </div>
+    </div>
+  </form>
+  {% elif tab == 'edit' %}
+  <div class="card lot-list">
+    <div class="card-header bg-white"><strong>Select a lot to edit</strong></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Job Order number</th>
+            <th>Lot number</th>
+            <th>Item</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in lots %}<tr>
+            <td>{{ l.job_order.number }}</td>
+            <td>{{ l.number }}</td>
+            <td>{{ l.item or l.job_order.item or '—' }}</td>
+            <td>{{ l.status }}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-primary"
+                href="{{ url_for('production.lots',tab='edit',edit=l.id) }}">Edit</a></td>
+          </tr>{% else %}<tr>
+            <td colspan="5" class="text-center text-muted py-4">No lots available to edit.</td>
+          </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if tab == 'view' %}
+  <div class="card lot-list">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Job Order number</th>
+            <th>Lot number</th>
+            <th>Item</th>
+            <th>Current process</th>
+            <th>Next process</th>
+            <th>Current lot quantity</th>
+            <th>Planned completion</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in lots %}<tr>
+            <td>{{ l.job_order.number }}</td>
+            <td>{{ l.number }}</td>
+            <td>{{ l.item or l.job_order.item or '—' }}</td>
+            <td>{% if l.current_step < l.job_order.route.steps|length %}{{
+                l.job_order.route.steps[l.current_step].process.name }}{% else %}Route complete{% endif %}</td>
+            <td>{% if l.current_step + 1 < l.job_order.route.steps|length %}{{ l.job_order.route.steps[l.current_step +
+                1].process.name }}{% else %}—{% endif %}</td>
+            <td>{{ l.quantity }}</td>
+            <td>{{ l.planned_completion.strftime('%Y-%m-%d') if l.planned_completion else '—' }}</td>
+            <td><span class="badge text-bg-secondary">{{ l.status }}</span></td>
+          </tr>{% else %}<tr>
+            <td colspan="8" class="text-center text-muted py-4">No lots found.</td>
+          </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+<style>
+  .lots-page {
+    max-width: 1500px;
+    margin: 0 auto
+  }
+
+  .lot-form,
+  .lot-list {
+    border: 1px solid #e4e9f0;
+    border-radius: .75rem;
+    box-shadow: 0 2px 10px rgba(25, 42, 70, .04);
+    overflow: hidden
+  }
+
+  .lot-list thead th {
+    white-space: nowrap;
+    font-size: .76rem;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #64748b
+  }
+</style>
+{% endblock %}

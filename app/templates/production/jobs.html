@@ -1,0 +1,413 @@
+{% extends 'base.html' %}
+{% block title %}Job orders{% endblock %}
+{% block content %}
+<div class="jobs-page">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 mb-1">Job orders</h1>
+      <p class="text-muted mb-0">Plan production and manage job lots.</p>
+    </div>
+    <span class="badge rounded-pill text-bg-light border">{{ jobs|length }} job{{ '' if jobs|length == 1 else 's'
+      }}</span>
+  </div>
+
+  <ul class="nav nav-tabs jobs-tabs mb-3" role="tablist">
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'create' else '' }}"
+        href="{{ url_for('production.jobs',tab='create') }}">Create</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'view' else '' }}"
+        href="{{ url_for('production.jobs',tab='view') }}">View</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if tab == 'edit' else '' }}"
+        href="{{ url_for('production.jobs',tab='edit') }}">Edit</a></li>
+  </ul>
+
+  {% if tab in ['create', 'edit'] and (tab == 'create' or editing) %}
+  <form method="post" class="card jobs-form mb-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+      <strong>{{ 'Edit job order' if editing else 'Create job order' }}</strong>
+      {% if editing %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('production.jobs') }}">Cancel</a>{%
+      endif %}
+    </div>
+    <div class="card-body py-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if editing %}<input type="hidden" name="edit_id" value="{{ editing.id }}">{% endif %}
+      <section class="jo-section mb-3">
+        <h2 class="h6">Order</h2>
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label small">JO number</label><input name="number"
+              class="form-control form-control-sm" placeholder="e.g. 3000010343"
+              value="{{ editing.number if editing else '' }}" required></div>
+          <div class="col-md-4"><label class="form-label small">Order type</label><input name="order_type"
+              class="form-control form-control-sm" value="{{ editing.order_type or '' if editing else '' }}"
+              placeholder="e.g. Standard"></div>
+          <div class="col-md-4"><label class="form-label small">Item</label><input name="item"
+              class="form-control form-control-sm" value="{{ editing.item or '' if editing else '' }}"></div>
+          <div class="col-md-6"><label class="form-label small">Product spec</label><input name="product_spec"
+              class="form-control form-control-sm" value="{{ editing.product_spec or '' if editing else '' }}"></div>
+          <div class="col-md-3"><label class="form-label small">Priority</label><input type="text" name="priority"
+              class="form-control form-control-sm" value="{{ editing.priority or '' if editing else '' }}"
+              placeholder="Enter priority"></div>
+          <div class="col-md-3"><label class="form-label small">Status</label><input type="text" name="status"
+              maxlength="30" class="form-control form-control-sm"
+              value="{{ editing.status if editing else 'Released' }}" required></div>
+          <div class="col-md-4"><label class="form-label small">Manufacturing material</label><select name="product_id"
+              class="form-select form-select-sm" required>
+              <option value="">Select material</option>{% for p in products %}<option value="{{ p.id }}" {% if editing
+                and editing.product_id==p.id %}selected{% endif %}>{{ p.code }} {{ p.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-4"><label class="form-label small">Factory</label><select name="factory_id"
+              class="form-select form-select-sm" required>
+              <option value="">Select factory</option>{% for f in factories %}<option value="{{ f.id }}" {% if editing
+                and editing.factory_id==f.id %}selected{% endif %}>{{ f.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-4"><label class="form-label small">Released production line</label><select name="line_id"
+              class="form-select form-select-sm">
+              <option value="">Select line</option>{% for l in lines %}<option value="{{ l.id }}" {% if editing and
+                editing.line_id==l.id %}selected{% endif %}>{{ l.name }}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-4"><label class="form-label small">Approved route</label><select name="route_id"
+              class="form-select form-select-sm" required>
+              <option value="">Select route</option>{% for r in routes %}<option value="{{ r.id }}" {% if editing and
+                editing.route_id==r.id %}selected{% endif %}>{{ r.code }} rev {{ r.revision }}</option>{% endfor %}
+            </select></div>
+          <div class="col-md-4"><label class="form-label small">Order quantity</label><input type="number" min="1"
+              name="planned_quantity" class="form-control form-control-sm"
+              value="{{ editing.planned_quantity if editing else '' }}" required></div>
+          <div class="col-md-6"><label class="form-label small">Planned start date</label><input type="date"
+              name="planned_start" class="form-control form-control-sm"
+              value="{{ editing.planned_start.strftime('%Y-%m-%d') if editing and editing.planned_start else '' }}">
+          </div>
+          <div class="col-md-6"><label class="form-label small">Planned completion date</label><input type="date"
+              name="planned_end" class="form-control form-control-sm"
+              value="{{ editing.planned_end.strftime('%Y-%m-%d') if editing and editing.planned_end else '' }}"></div>
+        </div>
+      </section>
+      <section class="jo-section mb-3">
+        <h2 class="h6">Module info <span class="text-muted fw-normal">Constant for the entire order</span></h2>
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label small">Module type</label><input name="module_type"
+              class="form-control form-control-sm"
+              value="{{ editing.module_type if editing and editing.module_type else 'TP510 HG10' }}"></div>
+          <div class="col-md-4"><label class="form-label small">Module watt / unit (W)</label><input type="number"
+              step="0.01" name="module_wattage" class="form-control form-control-sm"
+              value="{{ editing.module_wattage if editing and editing.module_wattage is not none else '510.00' }}">
+          </div>
+          <div class="col-md-4"><label class="form-label small">Country of origin</label><input name="module_country"
+              class="form-control form-control-sm"
+              value="{{ editing.module_country if editing and editing.module_country else 'INDIA' }}"></div>
+          <div class="col-md-4"><label class="form-label small">Bus bar</label><input name="module_bus_bar"
+              class="form-control form-control-sm"
+              value="{{ editing.module_bus_bar if editing and editing.module_bus_bar else '10BB' }}"></div>
+          <div class="col-md-8"><label class="form-label small">Module description</label><input
+              name="module_description" class="form-control form-control-sm"
+              value="{{ editing.module_description if editing and editing.module_description else 'PV PANEL-TP510 HG10[G-B]T[1134X2273]' }}">
+          </div>
+        </div>
+      </section>
+      <section class="jo-section mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div>
+            <h2 class="h6 mb-0">Cell info</h2><small class="text-muted">Add one row for each cell batch. Values may vary
+              by batch.</small>
+          </div><button type="button" class="btn btn-sm btn-outline-primary" id="add-cell-batch">Add cell batch</button>
+        </div>
+        <div id="cell-batches" class="d-flex flex-column gap-2">{% if editing and editing.cell_batches %}{% for b in
+          editing.cell_batches %}<div class="cell-batch-row">
+            <div class="row g-2">
+              <div class="col-md-3"><label class="form-label small">Cell stack / batch number</label><input
+                  name="cell_batch_number[]" class="form-control form-control-sm" value="{{ b.batch_number }}"></div>
+              <div class="col-md-3"><label class="form-label small">Cell part number</label><input
+                  name="cell_part_number[]" class="form-control form-control-sm" value="{{ b.part_number or '' }}">
+              </div>
+              <div class="col-md-2"><label class="form-label small">Cell quantity</label><input type="number"
+                  name="cell_quantity[]" class="form-control form-control-sm" value="{{ b.quantity or '' }}"></div>
+              <div class="col-md-2"><label class="form-label small">Cell wattage</label><input type="number" step="0.01"
+                  name="cell_wattage[]" class="form-control form-control-sm" value="{{ b.wattage or '' }}"></div>
+              <div class="col-md-2"><label class="form-label small">Efficiency (%)</label><input type="number"
+                  step="0.01" name="cell_efficiency[]" class="form-control form-control-sm"
+                  value="{{ b.efficiency or '' }}"></div>
+              <div class="col-md-2"><label class="form-label small">Technology</label><input name="cell_technology[]"
+                  class="form-control form-control-sm" value="{{ b.technology or '' }}"></div>
+              <div class="col-md-2"><label class="form-label small">Country</label><input name="cell_country[]"
+                  class="form-control form-control-sm" value="{{ b.country or '' }}"></div>
+              <div class="col-md-2"><label class="form-label small">Grade</label><input name="cell_grade[]"
+                  class="form-control form-control-sm" value="{{ b.grade or '' }}"></div>
+              <div class="col-md-5"><label class="form-label small">Cell material description</label><input
+                  name="cell_description[]" class="form-control form-control-sm" value="{{ b.description or '' }}">
+              </div>
+              <div class="col-md-1 d-flex align-items-end"><button type="button"
+                  class="btn btn-sm btn-outline-danger remove-cell-batch">Remove</button></div>
+            </div>
+          </div>{% endfor %}{% else %}<div class="cell-batch-row">
+            <div class="row g-2">
+              <div class="col-md-3"><label class="form-label small">Cell stack / batch number</label><input
+                  name="cell_batch_number[]" class="form-control form-control-sm"></div>
+              <div class="col-md-3"><label class="form-label small">Cell part number</label><input
+                  name="cell_part_number[]" class="form-control form-control-sm" value="8000013944"></div>
+              <div class="col-md-2"><label class="form-label small">Cell quantity</label><input type="number"
+                  name="cell_quantity[]" class="form-control form-control-sm" value="36630"></div>
+              <div class="col-md-2"><label class="form-label small">Cell wattage</label><input type="number" step="0.01"
+                  name="cell_wattage[]" class="form-control form-control-sm" value="7.56"></div>
+              <div class="col-md-2"><label class="form-label small">Efficiency (%)</label><input type="number"
+                  step="0.01" name="cell_efficiency[]" class="form-control form-control-sm" value="22.90"></div>
+              <div class="col-md-2"><label class="form-label small">Technology</label><input name="cell_technology[]"
+                  class="form-control form-control-sm" value="MONO"></div>
+              <div class="col-md-2"><label class="form-label small">Country</label><input name="cell_country[]"
+                  class="form-control form-control-sm" value="INDIA"></div>
+              <div class="col-md-2"><label class="form-label small">Grade</label><input name="cell_grade[]"
+                  class="form-control form-control-sm"></div>
+              <div class="col-md-5"><label class="form-label small">Cell material description</label><input
+                  name="cell_description[]" class="form-control form-control-sm"
+                  value="PV Cell-182.2MM 10BB22.9%MONO PERC SB HX"></div>
+              <div class="col-md-1 d-flex align-items-end"><button type="button"
+                  class="btn btn-sm btn-outline-danger remove-cell-batch">Remove</button></div>
+            </div>
+          </div>{% endif %}</div>
+      </section>
+      <button class="btn btn-primary">{{ 'Save changes' if editing else 'Create job order' }}</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if tab == 'edit' and not editing %}
+  <div class="card jobs-list mb-3">
+    <div class="card-header bg-white"><strong>Select a job order to edit</strong></div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Job order</th>
+            <th>Status</th>
+            <th>Planned qty</th>
+            <th class="text-end pe-3">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jobs %}<tr>
+            <td class="ps-3 fw-semibold">{{ j.number }}</td>
+            <td>{{ j.status }}</td>
+            <td>{{ j.planned_quantity }}</td>
+            <td class="text-end pe-3"><a class="btn btn-sm btn-outline-primary"
+                href="{{ url_for('production.jobs',tab='edit',edit=j.id) }}">Edit</a></td>
+          </tr>
+          {% else %}<tr>
+            <td colspan="4" class="text-center text-muted py-4">No job orders available to edit.</td>
+          </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if tab == 'view' %}
+  <div class="card jobs-list">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Job order</th>
+            <th>Product</th>
+            <th>Planned qty</th>
+            <th>Status</th>
+            <th>Lots</th>
+            <th class="text-end pe-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jobs %}
+          <tr>
+            <td class="ps-3"><span class="fw-semibold">{{ j.number }}</span></td>
+            <td><span class="text-muted">{{ j.product_id[:8] }}</span></td>
+            <td>{{ j.planned_quantity }}</td>
+            <td><span class="badge rounded-pill text-bg-secondary">{{ j.status }}</span></td>
+            <td><button class="btn btn-sm btn-light border" type="button" data-bs-toggle="collapse"
+                data-bs-target="#lots-{{ j.id }}" aria-expanded="false" aria-controls="lots-{{ j.id }}">{{ j.lots|length
+                }} lot{{ '' if j.lots|length == 1 else 's' }} <span class="ms-1">⌄</span></button></td>
+            <td class="text-end pe-3 text-nowrap"><a class="btn btn-sm btn-outline-primary"
+                href="{{ url_for('production.jobs',tab='edit',edit=j.id) }}">Edit</a>
+              <form method="post" action="{{ url_for('production.delete_job',job_id=j.id) }}" class="d-inline"><input
+                  type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button
+                  class="btn btn-sm btn-outline-danger"
+                  onclick="return confirm('Permanently delete this job?')">Delete</button></form>
+            </td>
+          </tr>
+          <tr class="lots-detail-row">
+            <td colspan="6" class="p-0 border-0">
+              <div class="collapse" id="lots-{{ j.id }}">
+                <div class="lots-panel px-3 py-3">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><strong
+                      class="small text-uppercase text-muted">Lots for {{ j.number }}</strong></div>
+                  <form method="post" action="{{ url_for('production.create_lot',job_id=j.id) }}"
+                    class="row g-2 align-items-center mb-2"><input type="hidden" name="csrf_token"
+                      value="{{ csrf_token() }}">
+                    <div class="col-12 col-sm-5 col-md-4 small text-muted">Lot number is assigned automatically</div>
+                    <div class="col-6 col-sm-3 col-md-2"><input name="quantity" type="number" min="1"
+                        class="form-control form-control-sm" placeholder="Quantity" required></div>
+                    <div class="col-6 col-sm-auto"><button class="btn btn-sm btn-primary">Add lot</button></div>
+                  </form>
+                  {% if j.lots %}<div class="d-flex flex-column gap-2">{% for l in j.lots %}<div
+                      class="lot-item d-flex flex-wrap align-items-center gap-2">
+                      <form method="post" action="{{ url_for('production.edit_lot',lot_id=l.id) }}"
+                        class="row g-2 align-items-center flex-grow-1"><input type="hidden" name="csrf_token"
+                          value="{{ csrf_token() }}">
+                        <div class="col-12 col-sm-5 col-md-4"><input name="number" class="form-control form-control-sm"
+                            value="{{ l.number }}" aria-label="Lot number" required></div>
+                        <div class="col-6 col-sm-3 col-md-2"><input name="quantity" type="number" min="1"
+                            class="form-control form-control-sm" value="{{ l.quantity }}" aria-label="Lot quantity"
+                            required></div>
+                        <div class="col-6 col-sm-auto"><button class="btn btn-sm btn-outline-secondary">Save
+                            lot</button></div>
+                      </form>
+                      <form method="post" action="{{ url_for('production.delete_lot',lot_id=l.id) }}"><input
+                          type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button
+                          class="btn btn-sm btn-outline-danger"
+                          onclick="return confirm('Delete lot {{ l.number }}?')">Delete lot</button></form>
+                    </div>{% endfor %}</div>{% else %}<p class="small text-muted mb-0">No lots yet. Add the first lot
+                    above.</p>{% endif %}
+                </div>
+              </div>
+            </td>
+          </tr>
+          {% else %}<tr>
+            <td colspan="6" class="text-center text-muted py-4">No job orders yet. Create one above to get started.</td>
+          </tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</div>
+<style>
+  .jobs-page {
+    max-width: 1440px;
+    margin: 0 auto
+  }
+
+  .jobs-form,
+  .jobs-list {
+    border: 1px solid #e4e9f0;
+    border-radius: .75rem;
+    box-shadow: 0 2px 10px rgba(25, 42, 70, .04);
+    overflow: hidden
+  }
+
+  .jobs-form .card-header {
+    border-bottom: 1px solid #edf0f4
+  }
+
+  .jobs-list thead th {
+    font-size: .76rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #64748b;
+    padding-top: .7rem;
+    padding-bottom: .7rem
+  }
+
+  .jobs-list tbody>tr:not(.lots-detail-row)>td {
+    padding-top: .7rem;
+    padding-bottom: .7rem
+  }
+
+  .lots-panel {
+    background: #f7f9fc;
+    border-top: 1px solid #e8edf4
+  }
+
+  .lot-item {
+    background: #fff;
+    border: 1px solid #e7ebf1;
+    border-radius: .5rem;
+    padding: .5rem
+  }
+
+  .jobs-form .card-body {
+    padding: 1rem 1.1rem
+  }
+
+  .jo-section {
+    background: linear-gradient(135deg, #fff 0%, #f8fbfd 100%);
+    border: 1px solid #e1eaf0;
+    border-radius: .7rem;
+    padding: 1rem 1.1rem
+  }
+
+  .jo-section h2 {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: #174d70;
+    margin-bottom: .85rem;
+    padding-bottom: .55rem;
+    border-bottom: 1px solid #e7eef3
+  }
+
+  .jo-section h2:before {
+    content: '';
+    width: 4px;
+    height: 1.15rem;
+    border-radius: 3px;
+    background: linear-gradient(#16a6a1, #146c94)
+  }
+
+  .jo-section .form-label {
+    color: #536b7d;
+    font-weight: 600;
+    margin-bottom: .25rem
+  }
+
+  .jo-section .form-control,
+  .jo-section .form-select {
+    min-height: 36px;
+    background-color: #fff
+  }
+
+  .cell-batch-row {
+    padding: .85rem;
+    background: #fff;
+    border: 1px solid #dce8ef;
+    border-radius: .6rem;
+    box-shadow: 0 2px 8px #183f5608
+  }
+
+  .cell-batch-row+.cell-batch-row {
+    border-left: 3px solid #16a6a1
+  }
+
+  .cell-batch-row .form-label {
+    font-size: .76rem !important
+  }
+
+  .jo-section .text-muted {
+    font-weight: 400
+  }
+
+  .jobs-form>.card-header {
+    background: linear-gradient(100deg, #f0f8fb, #fff) !important
+  }
+
+  .jobs-form>.card-header strong {
+    color: #153f5b
+  }
+
+  .jobs-form .btn-primary {
+    min-width: 150px
+  }
+
+  @media(max-width:767.98px) {
+    .jobs-form .card-body {
+      padding: .8rem
+    }
+
+    .jo-section {
+      padding: .85rem
+    }
+
+    .cell-batch-row {
+      padding: .65rem
+    }
+  }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => { const list = document.getElementById('cell-batches'); const addButton = document.getElementById('add-cell-batch'); if (!list || !addButton) return; addButton.addEventListener('click', () => { const row = list.querySelector('.cell-batch-row').cloneNode(true); row.querySelectorAll('input').forEach(input => input.value = ''); list.appendChild(row) }); list.addEventListener('click', event => { if (event.target.classList.contains('remove-cell-batch')) { if (list.querySelectorAll('.cell-batch-row').length > 1) event.target.closest('.cell-batch-row').remove(); else event.target.closest('.cell-batch-row').querySelectorAll('input').forEach(input => input.value = '') } }) });
+</script>
+{% endblock %}

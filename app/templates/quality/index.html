@@ -1,0 +1,373 @@
+{% extends 'base.html' %}
+{% block title %}QC Inspection{% endblock %}
+{% block content %}
+<div class="qc-page">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+      <li class="breadcrumb-item"><a href="{{ url_for('production.shopfloor') }}">Shopfloor Console</a></li>
+      <li class="breadcrumb-item"><a href="{{ url_for('traceability.search') }}">Traceability</a></li>
+      <li class="breadcrumb-item active">QC Inspection</li>
+    </ol>
+  </nav>
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">QC Inspection</h1><span class="badge rounded-pill text-bg-light border">Finished goods</span>
+  </div>
+
+  <section class="card qc-card mb-3">
+    <div class="card-body">
+      <form method="get" action="{{ url_for('quality.index') }}" class="row g-2 align-items-end">
+        <div class="col-lg-5"><label class="form-label" for="serial-scan">Serial Number Scan</label><input
+            id="serial-scan" name="serial" class="form-control" value="{{ scanned_serial }}"
+            placeholder="Scan or enter serial number" autofocus></div>
+        <div class="col-lg-5"><label class="form-label" for="lot-select">Lot / Job Order</label><select id="lot-select"
+            name="lot_id" class="form-select">
+            <option value="">Select a lot</option>{% for l in lots %}<option value="{{ l.id }}" {% if lot and
+              lot.id==l.id %}selected{% endif %}>{{ l.number }} — {{ l.job_order.number }}</option>{% endfor %}
+          </select></div>
+        <div class="col-lg-2"><button class="btn btn-primary w-100">Load Serial</button></div>
+      </form>
+      {% if scanned_serial and not serial_entry %}<div class="alert alert-warning mt-3 mb-0">Serial number was not
+        found. Select its lot above or verify the scanned value.</div>{% endif %}
+    </div>
+  </section>
+
+  <form method="post" action="{{ url_for('quality.inspect') }}" id="qc-form" class="card qc-card mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lot_id"
+      value="{{ lot.id if lot else '' }}"><input type="hidden" name="inspection_id"
+      value="{{ editing_inspection.id if editing_inspection else '' }}">
+    <div class="card-body">
+      <section class="qc-section mb-3">
+        <h2 class="h6">Serial and product details</h2>
+        <div class="row g-3">
+          <div class="col-md-4"><label class="form-label">Current FG Part Number</label><input
+              name="current_fg_part_number" class="form-control" value="{{ fg_item.code if fg_item else '' }}" readonly>
+          </div>
+          <div class="col-md-2"><label class="form-label">Grade</label><input name="grade" class="form-control"
+              value="{{ inspection_values.get(editing_inspection.id,{}).get('grade','') if editing_inspection else '' }}">
+          </div>
+          <div class="col-md-3"><label class="form-label">Watt Range</label><input name="watt_range"
+              class="form-control"
+              value="{{ inspection_values.get(editing_inspection.id,{}).get('watt_range','') if editing_inspection else '' }}">
+          </div>
+          <div class="col-md-3"><label class="form-label">Module Watt</label><input name="module_watt"
+              class="form-control"
+              value="{{ lot.job_order.module_wattage if lot and lot.job_order.module_wattage is not none else '' }}">
+          </div>
+          <div class="col-md-4"><label class="form-label">New FG Part Number</label><input name="new_fg_part_number"
+              class="form-control"
+              value="{{ inspection_values.get(editing_inspection.id,{}).get('new_fg_part_number','') if editing_inspection else '' }}">
+          </div>
+          <div class="col-md-4"><label class="form-label">Serial Number</label><input name="serial_number"
+              class="form-control" value="{{ serial_entry.serial_number if serial_entry else scanned_serial }}"
+              readonly></div>
+          <div class="col-md-4"><label class="form-label">Job Order</label><input name="job_order" class="form-control"
+              value="{{ lot.job_order.number if lot else '' }}" readonly></div>
+          <div class="col-md-4"><label class="form-label">Item</label><input name="item" class="form-control"
+              value="{{ lot.item or fg_item.name if lot and fg_item else lot.item if lot else '' }}" readonly></div>
+          <div class="col-md-4"><label class="form-label">Line</label><input name="line" class="form-control"
+              value="{{ line.name if line else '' }}" readonly></div>
+          <div class="col-md-4"><label class="form-label">Machine No.</label><input name="machine_no"
+              class="form-control"
+              value="{{ last_operation.equipment.code if last_operation and last_operation.equipment else '' }}"
+              readonly></div>
+          <div class="col-md-6"><label class="form-label">Previous Route</label><input name="previous_route"
+              class="form-control" value="{{ previous_process }}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Next Route</label><input name="next_route"
+              class="form-control" value="{{ next_process }}" readonly></div>
+        </div>
+      </section>
+
+      <section class="qc-section mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="h6 mb-0">Defect</h2><label class="form-check mb-0"><input type="checkbox" class="form-check-input"
+              name="show_all_defects"><span class="form-check-label">Show All Defects</span></label>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle qc-defect-table mb-2">
+            <thead>
+              <tr>
+                <th>Defect</th>
+                <th>Grade</th>
+                <th>Location</th>
+                <th>Line</th>
+                <th>Remarks</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="defect-entries">
+              <tr class="defect-entry">
+                <td><select name="defect_id[]" class="form-select form-select-sm">
+                    <option value="">Select defect</option>{% for d in defects %}<option value="{{ d.id }}">{{ d.code }}
+                      — {{ d.description }}</option>{% endfor %}
+                  </select><input type="hidden" name="defect_quantity[]" value="1"></td>
+                <td><input name="defect_grade[]" class="form-control form-control-sm"></td>
+                <td><input name="defect_location[]" class="form-control form-control-sm"></td>
+                <td><input name="defect_line[]" class="form-control form-control-sm"
+                    value="{{ line.name if line else '' }}"></td>
+                <td><input name="defect_remarks[]" class="form-control form-control-sm"></td>
+                <td><button type="button" class="btn btn-sm btn-outline-danger remove-defect">Remove</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="d-flex gap-2"><button type="button" id="clear-defects"
+            class="btn btn-sm btn-outline-secondary">Clear Values</button><button type="button" id="add-defect"
+            class="btn btn-sm btn-outline-primary">Add Defects</button></div>
+        <h3 class="h6 mt-4">Defect List</h3>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>NC Number</th>
+                <th>Defect</th>
+                <th>Grade</th>
+                <th>Location</th>
+                <th>Line</th>
+                <th>Remarks</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for n in lot_defects %}<tr>
+                <td>{{ n.nc_number or '—' }}</td>
+                <td>{{ defect_names.get(n.defect_id,'') }}</td>
+                <td>{{ n.grade or '—' }}</td>
+                <td>{{ n.location or '—' }}</td>
+                <td>{{ n.line or '—' }}</td>
+                <td>{{ n.remarks or n.reason or '—' }}</td>
+                <td>{{ n.status }}</td>
+              </tr>{% else %}<tr>
+                <td colspan="7" class="text-center text-muted py-3">No Data Available</td>
+              </tr>{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="text-end small text-muted mt-1">{{ lot_defects|length and '1-' ~ (lot_defects|length) or '0-0' }} of
+          {{ lot_defects|length }}</div>
+      </section>
+
+      <section class="qc-section mb-3">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-2"><label class="form-label">Inspection Result</label><select name="result"
+              class="form-select">
+              <option value="Pass">PASSED</option>
+              <option value="Fail">FAILED</option>
+              <option value="Hold">HOLD</option>
+              <option value="Rework">REWORK</option>
+            </select></div>
+          <div class="col-md-2"><label class="form-label">NC Number</label><input name="nc_number" class="form-control"
+              value="{{ latest_nc.nc_number if latest_nc else '' }}" readonly></div>
+          <div class="col-md-2"><label class="form-label">Re-Inspection</label><select name="reinspection"
+              class="form-select">
+              <option value="">No</option>
+              <option value="on">Yes</option>
+            </select></div>
+          <div class="col-md-2"><label class="form-label">Printer Name</label><input name="printer_name"
+              class="form-control"></div>
+          <div class="col-md-2"><label class="form-label">Label Type</label><input name="label_type"
+              class="form-control"></div>
+          <div class="col-md-12"><label class="form-label">Remarks</label><textarea name="remarks" class="form-control"
+              rows="2">{{ editing_inspection.remarks if editing_inspection else '' }}</textarea></div>
+        </div>
+      </section>
+
+      <div class="d-flex flex-wrap justify-content-end gap-2"><button type="button" id="print-label"
+          class="btn btn-outline-secondary">Print Label</button><button type="submit" name="action" value="submit"
+          class="btn btn-primary" {% if not lot %}disabled{% endif %}>Submit</button><button type="submit" name="action"
+          value="move_ncm" class="btn btn-danger" {% if not lot %}disabled{% endif %}>Move to NCM</button></div>
+    </div>
+  </form>
+
+  <details class="card qc-card mb-3">
+    <summary class="card-header bg-white fw-semibold">NC, rework, and inspection history</summary>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <form method="post" action="{{ url_for('quality.nonconformance') }}" class="qc-section h-100"><input
+              type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h2 class="h6">Create nonconformance</h2><select name="lot_id" class="form-select mb-2" required>
+              <option value="">Lot</option>{% for l in lots %}<option value="{{ l.id }}" {% if lot and lot.id==l.id
+                %}selected{% endif %}>{{ l.number }} — {{ l.job_order.number }}</option>{% endfor %}
+            </select><select name="defect_id" class="form-select mb-2" required>
+              <option value="">Defect</option>{% for d in defects %}<option value="{{ d.id }}">{{ d.code }} — {{
+                d.description }}</option>{% endfor %}
+            </select><input class="form-control mb-2" type="number" min="1" name="quantity" placeholder="Quantity"
+              required><textarea class="form-control mb-2" name="reason" placeholder="Reason"></textarea><button
+              class="btn btn-outline-danger">Place on hold</button>
+          </form>
+        </div>
+        <div class="col-lg-6">
+          <form method="post" action="{{ url_for('quality.rework') }}" class="qc-section h-100"><input type="hidden"
+              name="csrf_token" value="{{ csrf_token() }}">
+            <h2 class="h6">Record rework</h2><select name="lot_id" class="form-select mb-2" required>
+              <option value="">Lot</option>{% for l in lots %}<option value="{{ l.id }}" {% if lot and lot.id==l.id
+                %}selected{% endif %}>{{ l.number }} — {{ l.job_order.number }}</option>{% endfor %}
+            </select><input class="form-control mb-2" name="action" placeholder="Approved action" required><input
+              class="form-control mb-2" type="number" min="1" name="quantity" placeholder="Quantity" required><textarea
+              class="form-control mb-2" name="reason" placeholder="Reason" required></textarea><button
+              class="btn btn-outline-warning">Record rework</button>
+          </form>
+        </div>
+      </div>
+      <h2 class="h6 mt-4">Recent inspections</h2>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>Serial / Lot</th>
+              <th>Result</th>
+              <th>Remarks</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>{% for i in inspections %}{% set data=inspection_values.get(i.id,{}) %}<tr>
+              <td>{{ data.get('serial_number') or i.lot_id[:8] }}</td>
+              <td>{{ i.result }}</td>
+              <td>{{ i.remarks or '' }}</td>
+              <td>{{ i.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            </tr>{% else %}<tr>
+              <td colspan="4" class="text-center text-muted">No inspection records.</td>
+            </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <h2 class="h6 mt-3">Open nonconformances</h2>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>NC Number</th>
+              <th>Lot</th>
+              <th>Defect</th>
+              <th>Quantity</th>
+              <th>Disposition</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>{% for n in ncs %}<tr>
+              <td>{{ n.nc_number or '—' }}</td>
+              <td>{{ n.lot.number }}</td>
+              <td>{{ defect_names.get(n.defect_id,'') }}</td>
+              <td>{{ n.quantity }}</td>
+              <td>{{ n.disposition }}</td>
+              <td>{{ n.status }}</td>
+            </tr>{% else %}<tr>
+              <td colspan="6" class="text-center text-muted">No nonconformances.</td>
+            </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <h2 class="h6 mt-3">Recent rework</h2>
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>Lot</th>
+              <th>Quantity</th>
+              <th>Action</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>{% for r in reworks %}<tr>
+              <td>{{ r.lot.number }}</td>
+              <td>{{ r.quantity }}</td>
+              <td>{{ r.action }}</td>
+              <td>{{ r.reason }}</td>
+            </tr>{% else %}<tr>
+              <td colspan="4" class="text-center text-muted">No rework records.</td>
+            </tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+  </details>
+
+  <div id="print-label-content">
+    <div class="label-brand">TATA POWER SOLAR</div>
+    <div class="label-serial">{{ serial_entry.serial_number if serial_entry else scanned_serial or '—' }}</div>
+    <div>{{ fg_item.code if fg_item else '' }} · {{ lot.job_order.number if lot else '' }}</div>
+  </div>
+</div>
+<style>
+  .qc-page {
+    max-width: 1500px;
+    margin: 0 auto
+  }
+
+  .qc-card {
+    border: 1px solid #e1e7ee;
+    border-radius: .75rem;
+    box-shadow: 0 2px 10px rgba(25, 42, 70, .04);
+    overflow: hidden
+  }
+
+  .qc-section {
+    background: linear-gradient(135deg, #fff, #f8fbfd);
+    border: 1px solid #e2eaf0;
+    border-radius: .65rem;
+    padding: 1rem
+  }
+
+  .qc-section h2 {
+    color: #174d70
+  }
+
+  .qc-section .form-label {
+    font-size: .82rem;
+    font-weight: 600;
+    color: #536b7d
+  }
+
+  .qc-defect-table th {
+    min-width: 115px;
+    font-size: .75rem;
+    color: #64748b;
+    text-transform: uppercase;
+    white-space: nowrap
+  }
+
+  #print-label-content {
+    display: none
+  }
+
+  @media print {
+    body * {
+      visibility: hidden !important
+    }
+
+    #print-label-content,
+    #print-label-content * {
+      visibility: visible !important
+    }
+
+    #print-label-content {
+      display: block !important;
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 90mm;
+      padding: 8mm;
+      border: 1px solid #222;
+      text-align: center;
+      font-family: Arial, sans-serif
+    }
+
+    .label-brand {
+      font-weight: bold;
+      font-size: 16pt
+    }
+
+    .label-serial {
+      font-size: 20pt;
+      font-weight: bold;
+      margin: 6mm 0
+    }
+  }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const rows = document.getElementById('defect-entries');
+    document.getElementById('add-defect').addEventListener('click', () => { const row = rows.querySelector('.defect-entry').cloneNode(true); row.querySelectorAll('input:not([type=hidden])').forEach(input => input.value = ''); row.querySelector('input[type=hidden]').value = '1'; row.querySelector('select').selectedIndex = 0; rows.appendChild(row) });
+    document.getElementById('clear-defects').addEventListener('click', () => { rows.querySelectorAll('.defect-entry:not(:first-child)').forEach(row => row.remove()); const row = rows.querySelector('.defect-entry'); row.querySelectorAll('input:not([type=hidden])').forEach(input => input.value = ''); row.querySelector('select').selectedIndex = 0 });
+    rows.addEventListener('click', event => { if (event.target.classList.contains('remove-defect')) { if (rows.querySelectorAll('.defect-entry').length > 1) event.target.closest('.defect-entry').remove(); else document.getElementById('clear-defects').click() } });
+    document.getElementById('print-label').addEventListener('click', () => { const form = document.getElementById('qc-form'); const label = document.getElementById('print-label-content'); label.querySelector('.label-serial').textContent = form.elements.namedItem('serial_number').value || '—'; label.lastElementChild.textContent = form.elements.namedItem('new_fg_part_number').value + ' · ' + form.elements.namedItem('job_order').value; window.print() });
+  });
+</script>
+{% endblock %}

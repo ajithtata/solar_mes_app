@@ -1,5 +1,3 @@
-# Tata Power Solar MES
-
 Solar Module Manufacturing Execution System built with Flask, SQLAlchemy and SQLite. This is a modular monolith designed for a single initial factory and factory-scoped access for future expansion.
 
 ## Run on Windows (PowerShell)
